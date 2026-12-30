@@ -8,6 +8,10 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import {
+  detachWindowAccount,
+  markWindowAccountAsLast,
+} from "@/lib/api/auth-token";
 import { isApiConfigured } from "@/lib/api/client";
 import {
   API_SESSION_EXPIRED_EVENT,
@@ -15,6 +19,7 @@ import {
   loginAdminViaApi,
   logoutApiSession,
 } from "@/lib/api/session";
+import { isOtherAccountSignIn } from "@/lib/auth/other-account";
 import {
   banUserPersisted,
   createAdminPersisted,
@@ -141,8 +146,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (isOtherAccountSignIn(window.location)) detachWindowAccount();
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    window.addEventListener("focus", markWindowAccountAsLast);
+    return () => window.removeEventListener("focus", markWindowAccountAsLast);
+  }, []);
 
   useEffect(() => {
     const onExpired = () => {

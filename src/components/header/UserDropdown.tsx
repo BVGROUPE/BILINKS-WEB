@@ -8,6 +8,7 @@ import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { useAuth } from "@/context/AuthContext";
 import { getDisplayName } from "@/lib/auth/admin-auth";
+import { OTHER_ACCOUNT_SIGN_IN_URL } from "@/lib/auth/other-account";
 
 export default function UserDropdown() {
   const { admin, logout } = useAuth();
@@ -123,10 +124,20 @@ export default function UserDropdown() {
           </li>
         </ul>
 
+        {/* Nouvel onglet : cette fenêtre reste connectée à son compte. */}
+        <a
+          href={OTHER_ACCOUNT_SIGN_IN_URL}
+          target="_blank"
+          rel="noopener"
+          onClick={closeDropdown}
+          className="group mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left font-medium text-theme-sm text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
+        >
+          Se connecter à un autre compte
+        </a>
         <button
           type="button"
           onClick={handleLogout}
-          className="group mt-3 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left font-medium text-theme-sm text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
+          className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left font-medium text-theme-sm text-gray-700 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/5"
         >
           Déconnexion
         </button>

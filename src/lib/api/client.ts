@@ -1,6 +1,7 @@
 import {
   getApiBearerToken,
   getApiRefreshToken,
+  getWindowAccountId,
   notifyApiSessionExpired,
   setApiTokens,
 } from "@/lib/api/auth-token";
@@ -41,13 +42,28 @@ async function parseBody(res: Response): Promise<unknown> {
 /** Rafraîchissement du token d'accès — un seul appel en vol à la fois (anti-course). */
 let refreshInFlight: Promise<boolean> | null = null;
 
-async function refreshAccessToken(): Promise<boolean> {
-  const refreshToken = getApiRefreshToken();
-  if (!refreshToken) return false;
+/**
+ * Même garantie entre les fenêtres d'un même compte : le refresh token ne sert
+ * qu'une fois, deux appels simultanés déconnecteraient l'une des fenêtres.
+ */
+function withAccountLock<T>(accountId: string, task: () => Promise<T>): Promise<T> {
+  // Absent hors contexte sécurisé (HTTP) et sur les navigateurs anciens.
+  if (typeof navigator === "undefined" || !navigator.locks) return task();
+  // Le DOM type le retour en Promise<Awaited<T>> selon les versions de TypeScript.
+  return navigator.locks.request(`b-links-refresh:${accountId}`, task) as Promise<T>;
+}
+
+async function refreshAccessToken(rejectedToken: string | null): Promise<boolean> {
+  const accountId = getWindowAccountId();
+  if (!accountId || !getApiRefreshToken()) return false;
 
   if (!refreshInFlight) {
-    refreshInFlight = (async () => {
+    refreshInFlight = withAccountLock(accountId, async () => {
       try {
+        // Une autre fenêtre du même compte a déjà renouvelé les jetons.
+        if (getApiBearerToken() !== rejectedToken) return true;
+        const refreshToken = getApiRefreshToken();
+        if (!refreshToken) return false;
         const res = await fetch(`${API_BASE_URL}${AUTH_ROUTES.refresh}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -62,14 +78,14 @@ async function refreshAccessToken(): Promise<boolean> {
         if (!data?.access_token?.trim() || !data?.refresh_token?.trim()) {
           return false;
         }
-        setApiTokens(data.access_token.trim(), data.refresh_token.trim());
+        setApiTokens(accountId, data.access_token.trim(), data.refresh_token.trim());
         return true;
       } catch {
         return false;
-      } finally {
-        refreshInFlight = null;
       }
-    })();
+    }).finally(() => {
+      refreshInFlight = null;
+    });
   }
 
   return refreshInFlight;
@@ -100,8 +116,12 @@ export async function apiRequest<T>(
     cache: "no-store",
   });
 
-  if (response.status === 401 && path.startsWith("/admin") && !_isRetry) {
-    const refreshed = await refreshAccessToken();
+  // Hors /auth : un 401 y signale un mauvais mot de passe, pas un jeton expiré.
+  const sessionRejected =
+    response.status === 401 && Boolean(token) && !path.startsWith("/auth/");
+
+  if (sessionRejected && !_isRetry) {
+    const refreshed = await refreshAccessToken(token);
     if (refreshed) {
       return apiRequest<T>(path, init, true);
     }
@@ -109,7 +129,7 @@ export async function apiRequest<T>(
 
   const payload = await parseBody(response);
   if (!response.ok) {
-    if (response.status === 401 && path.startsWith("/admin")) {
+    if (sessionRejected || (response.status === 401 && path.startsWith("/admin"))) {
       notifyApiSessionExpired();
     }
     throw new ApiError(

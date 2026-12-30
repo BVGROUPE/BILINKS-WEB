@@ -5,8 +5,7 @@ import { clearDemoPersistedLists } from "@/lib/api/admin-list-fetch";
 import {
   clearApiBearerToken,
   getApiBearerToken,
-  setApiBearerToken,
-  setApiTokens,
+  openAccountSession,
 } from "@/lib/api/auth-token";
 import {
   establishLocalSessionFromApiUser,
@@ -92,11 +91,11 @@ export async function loginAdminViaApi(
       };
     }
 
-    if (res.refresh_token?.trim()) {
-      setApiTokens(res.access_token.trim(), res.refresh_token.trim());
-    } else {
-      setApiBearerToken(res.access_token.trim());
-    }
+    openAccountSession(
+      user.id,
+      res.access_token.trim(),
+      res.refresh_token?.trim() || null
+    );
     applyApiSessionSideEffects();
 
     const admin = establishLocalSessionFromApiUser({

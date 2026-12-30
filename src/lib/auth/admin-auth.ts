@@ -1,5 +1,5 @@
 ﻿import { isApiConfigured } from "@/lib/api/client";
-import { getApiBearerToken } from "@/lib/api/auth-token";
+import { getApiBearerToken, getUiSessionKey } from "@/lib/api/auth-token";
 import { isSoftDeleted, softDeleteTimestamp } from "@/lib/soft-delete";
 
 export type StatutAdmin = "ACTIF" | "SUSPENDU";
@@ -25,7 +25,6 @@ export interface AdminSession {
 }
 
 const ADMINS_KEY = "bibliotech_admins";
-const SESSION_KEY = "bibliotech_session";
 
 export const DEFAULT_ADMIN_EMAIL = "admin@bibliotech.app";
 export const DEFAULT_ADMIN_PASSWORD = "Admin2025!";
@@ -128,14 +127,14 @@ export function login(
     expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
   };
   if (isBrowser()) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    localStorage.setItem(getUiSessionKey(), JSON.stringify(session));
   }
   return { ok: true, admin };
 }
 
 export function logout(): void {
   if (!isBrowser()) return;
-  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(getUiSessionKey());
 }
 
 /** Ouvre une session UI après login API réussi (JWT déjà stocké). */
@@ -177,7 +176,7 @@ export function establishLocalSessionFromApiUser(user: {
     adminId: account.id,
     expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
   };
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  localStorage.setItem(getUiSessionKey(), JSON.stringify(session));
   return account;
 }
 
@@ -207,11 +206,11 @@ export function getApiBootstrapAdmin(): AdminAccount | null {
 export function getSession(): AdminSession | null {
   if (!isBrowser()) return null;
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
+    const raw = localStorage.getItem(getUiSessionKey());
     if (!raw) return null;
     const session = JSON.parse(raw) as AdminSession;
     if (!session?.adminId || session.expiresAt < Date.now()) {
-      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(getUiSessionKey());
       return null;
     }
     return session;

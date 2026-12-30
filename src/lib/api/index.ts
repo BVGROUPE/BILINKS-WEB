@@ -2,7 +2,6 @@ export { apiRequest, ApiError, isApiConfigured, getApiBaseUrl } from "./client";
 export {
   clearApiBearerToken,
   getApiBearerToken,
-  setApiBearerToken,
   notifyApiSessionExpired,
   API_SESSION_EXPIRED_EVENT,
 } from "./auth-token";

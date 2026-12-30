@@ -25,9 +25,10 @@ const ACTIVITY_EVENTS = [
 function readLastActivity(): number {
   try {
     const value = Number(localStorage.getItem(LAST_ACTIVITY_KEY));
-    return Number.isFinite(value) && value > 0 ? value : Date.now();
+    // Clé absente : une autre fenêtre vient d'expirer, seule compte l'activité locale.
+    return Number.isFinite(value) ? value : 0;
   } catch {
-    return Date.now();
+    return 0;
   }
 }
 
